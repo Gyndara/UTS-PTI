@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Lab;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
@@ -55,13 +54,13 @@ class LabController extends Controller
         }
 
         $hasFacilitiesTable = Schema::hasTable('lab_facilities');
-        $facilities = $hasFacilitiesTable
-            ? DB::table('lab_facilities')->where('lab_id', $lab->id)->orderBy('name')->get()
-            : collect();
+        if ($hasFacilitiesTable) {
+            $lab->load(['facilities' => fn ($query) => $query->orderBy('name')]);
+        }
 
         return view('labs.show', [
             'lab' => $lab,
-            'facilities' => $facilities,
+            'facilities' => $hasFacilitiesTable ? $lab->facilities : collect(),
             'hasFacilitiesTable' => $hasFacilitiesTable,
         ]);
     }

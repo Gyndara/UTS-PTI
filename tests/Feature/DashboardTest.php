@@ -102,9 +102,9 @@ class DashboardTest extends TestCase
         ]);
 
         DB::table('lab_facilities')->insert([
-            ['lab_id' => $labId, 'name' => 'Komputer', 'created_at' => now(), 'updated_at' => now()],
-            ['lab_id' => $labId, 'name' => 'Proyektor', 'created_at' => now(), 'updated_at' => now()],
-            ['lab_id' => $labId, 'name' => 'AC', 'created_at' => now(), 'updated_at' => now()],
+            ['lab_id' => $labId, 'name' => 'Komputer', 'quantity' => 40, 'created_at' => now(), 'updated_at' => now()],
+            ['lab_id' => $labId, 'name' => 'Proyektor', 'quantity' => 1, 'created_at' => now(), 'updated_at' => now()],
+            ['lab_id' => $labId, 'name' => 'AC', 'quantity' => 2, 'created_at' => now(), 'updated_at' => now()],
         ]);
 
         DB::table('bookings')->insert([

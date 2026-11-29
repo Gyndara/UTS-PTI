@@ -76,9 +76,9 @@ class LabController extends Controller
     public function show(Lab $lab): View
     {
         $hasFacilitiesTable = Schema::hasTable('lab_facilities');
-        $facilities = $hasFacilitiesTable
-            ? DB::table('lab_facilities')->where('lab_id', $lab->id)->orderBy('name')->get()
-            : collect();
+        if ($hasFacilitiesTable) {
+            $lab->load(['facilities' => fn ($query) => $query->orderBy('name')]);
+        }
 
         $bookingCount = Schema::hasTable('bookings')
             ? DB::table('bookings')->where('lab_id', $lab->id)->count()
@@ -86,7 +86,7 @@ class LabController extends Controller
 
         return view('admin.labs.show', [
             'lab' => $lab,
-            'facilities' => $facilities,
+            'facilities' => $hasFacilitiesTable ? $lab->facilities : collect(),
             'hasFacilitiesTable' => $hasFacilitiesTable,
             'bookingCount' => $bookingCount,
         ]);
