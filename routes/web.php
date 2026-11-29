@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\LabController as AdminLabController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\DashboardController;
@@ -45,6 +46,8 @@ Route::middleware('auth')->group(function () {
                 'areaDescription' => 'Anda mengakses halaman khusus role admin.',
             ]);
         })->name('admin.index');
+
+        Route::resource('admin/labs', AdminLabController::class)->names('admin.labs');
     });
 
     Route::middleware('role:mahasiswa')->group(function () {
