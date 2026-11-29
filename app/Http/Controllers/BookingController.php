@@ -4,11 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Models\Booking;
 use App\Models\Lab;
+use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class BookingController extends Controller
@@ -141,22 +144,82 @@ class BookingController extends Controller
                     );
                 }
             }
+
+            if (
+                ! $validator->errors()->has('booking_date')
+                && ! $validator->errors()->has('start_time')
+                && ! $validator->errors()->has('end_time')
+            ) {
+                $bookingDate = (string) $request->input('booking_date');
+                $startTime = (string) $request->input('start_time') . ':00';
+                $endTime = (string) $request->input('end_time') . ':00';
+
+                $conflictingBooking = Booking::query()
+                    ->overlappingSchedule($selectedLab->id, $bookingDate, $startTime, $endTime)
+                    ->orderBy('start_time')
+                    ->first();
+
+                if ($conflictingBooking) {
+                    $validator->errors()->add(
+                        'start_time',
+                        $this->buildConflictMessage($selectedLab, $conflictingBooking)
+                    );
+                }
+            }
         });
 
         $validated = $validator->validate();
 
-        // Ownership and initial status are strictly controlled by backend logic.
-        $booking = new Booking([
-            'lab_id' => $selectedLab->id,
-            'booking_date' => $validated['booking_date'],
-            'start_time' => $validated['start_time'] . ':00',
-            'end_time' => $validated['end_time'] . ':00',
-            'purpose' => trim($validated['purpose']),
-            'participants' => (int) $validated['participants'],
-        ]);
-        $booking->user_id = $request->user()->id;
-        $booking->status = Booking::STATUS_MENUNGGU;
-        $booking->save();
+        $startTime = $validated['start_time'] . ':00';
+        $endTime = $validated['end_time'] . ':00';
+        $participants = (int) $validated['participants'];
+        $userId = $request->user()->id;
+
+        // Re-check lab status, capacity, and schedule overlap inside a transaction
+        // to guard against concurrent submissions for the same laboratory slot.
+        DB::transaction(function () use ($selectedLab, $validated, $startTime, $endTime, $participants, $userId): void {
+            $lockedLab = Lab::query()
+                ->whereKey($selectedLab->id)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $lockedLab || ! $lockedLab->is_active) {
+                throw ValidationException::withMessages([
+                    'lab_id' => 'Laboratorium yang dipilih sudah tidak aktif atau tidak tersedia.',
+                ]);
+            }
+
+            if ($participants > $lockedLab->capacity) {
+                throw ValidationException::withMessages([
+                    'participants' => "Jumlah peserta ({$participants}) melebihi kapasitas maksimal {$lockedLab->code} ({$lockedLab->capacity} peserta).",
+                ]);
+            }
+
+            $conflictingBooking = Booking::query()
+                ->overlappingSchedule($lockedLab->id, $validated['booking_date'], $startTime, $endTime)
+                ->lockForUpdate()
+                ->orderBy('start_time')
+                ->first();
+
+            if ($conflictingBooking) {
+                throw ValidationException::withMessages([
+                    'start_time' => $this->buildConflictMessage($lockedLab, $conflictingBooking),
+                ]);
+            }
+
+            // Ownership and initial status are strictly controlled by backend logic.
+            $booking = new Booking([
+                'lab_id' => $lockedLab->id,
+                'booking_date' => $validated['booking_date'],
+                'start_time' => $startTime,
+                'end_time' => $endTime,
+                'purpose' => trim($validated['purpose']),
+                'participants' => $participants,
+            ]);
+            $booking->user_id = $userId;
+            $booking->status = Booking::STATUS_MENUNGGU;
+            $booking->save();
+        });
 
         $redirectTarget = Route::has('bookings.index')
             ? route('bookings.index')
@@ -181,5 +244,49 @@ class BookingController extends Controller
         return view('bookings.show', [
             'booking' => $booking,
         ]);
+    }
+
+    /**
+     * Cancel a pending booking owned by the authenticated student.
+     */
+    public function cancel(Request $request, Booking $booking): RedirectResponse
+    {
+        $user = $request->user();
+        if (! $user->isAdmin() && (int) $booking->user_id !== (int) $user->id) {
+            abort(403, 'Anda tidak memiliki akses untuk membatalkan booking milik pengguna lain.');
+        }
+
+        $cancelled = DB::transaction(function () use ($booking): bool {
+            $lockedBooking = Booking::query()
+                ->whereKey($booking->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (! $lockedBooking->isCancellableByOwner()) {
+                return false;
+            }
+
+            $lockedBooking->status = Booking::STATUS_DIBATALKAN;
+            $lockedBooking->save();
+
+            return true;
+        });
+
+        if (! $cancelled) {
+            return back()->with('error', 'Booking hanya dapat dibatalkan apabila statusnya masih menunggu persetujuan.');
+        }
+
+        return back()->with('success', 'Pengajuan booking berhasil dibatalkan.');
+    }
+
+    /**
+     * Format a clear conflict message describing the overlapping schedule slot.
+     */
+    private function buildConflictMessage(Lab $lab, Booking $conflictingBooking): string
+    {
+        $dateLabel = Carbon::parse($conflictingBooking->booking_date)->format('d/m/Y');
+        $statusLabel = strtolower($conflictingBooking->statusBadge()['label']);
+
+        return "Jadwal {$lab->code} pada {$dateLabel} pukul {$conflictingBooking->formattedTimeRange()} WIB sudah terpakai (status: {$statusLabel}). Silakan pilih jam lain.";
     }
 }

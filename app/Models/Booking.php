@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -136,5 +137,28 @@ class Booking extends Model
     public function formattedTimeRange(): string
     {
         return substr((string) $this->start_time, 0, 5) . ' - ' . substr((string) $this->end_time, 0, 5);
+    }
+
+    /**
+     * Scope active bookings (menunggu or disetujui) that overlap a given schedule window.
+     */
+    public function scopeOverlappingSchedule(
+        Builder $query,
+        int $labId,
+        string $bookingDate,
+        string $startTime,
+        string $endTime,
+        ?int $ignoreBookingId = null
+    ): Builder {
+        return $query
+            ->where('lab_id', $labId)
+            ->whereDate('booking_date', $bookingDate)
+            ->whereIn('status', self::ACTIVE_SCHEDULE_STATUSES)
+            ->where('start_time', '<', $endTime)
+            ->where('end_time', '>', $startTime)
+            ->when(
+                $ignoreBookingId !== null,
+                fn (Builder $subQuery) => $subQuery->where('id', '!=', $ignoreBookingId)
+            );
     }
 }

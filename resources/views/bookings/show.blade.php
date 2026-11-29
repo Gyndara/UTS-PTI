@@ -92,8 +92,24 @@
                         </div>
                     @endif
 
-                    <div class="text-muted small border-top pt-3">
-                        Diajukan pada: {{ $booking->created_at?->format('d/m/Y H:i') ?? '-' }} WIB
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-top pt-3">
+                        <span class="text-muted small">
+                            Diajukan pada: {{ $booking->created_at?->format('d/m/Y H:i') ?? '-' }} WIB
+                        </span>
+
+                        @if ($booking->isCancellableByOwner())
+                            <form
+                                method="POST"
+                                action="{{ Route::has('bookings.cancel') ? route('bookings.cancel', $booking) : url('/bookings/' . $booking->id . '/cancel') }}"
+                                onsubmit="return confirm('Yakin ingin membatalkan pengajuan booking ini?');"
+                            >
+                                @csrf
+                                @method('PATCH')
+                                <button type="submit" class="btn btn-sm btn-outline-danger">
+                                    Batalkan Pengajuan Booking
+                                </button>
+                            </form>
+                        @endif
                     </div>
                 </div>
             </div>

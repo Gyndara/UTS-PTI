@@ -228,6 +228,7 @@
                             <li class="mb-1">Pengajuan otomatis tercatat atas nama akun Anda (<strong>{{ auth()->user()->name }}</strong>).</li>
                             <li class="mb-1">Status awal setiap pengajuan adalah <span class="badge bg-warning text-dark">Menunggu</span> sampai ditinjau admin.</li>
                             <li class="mb-1">Tanggal penggunaan tidak boleh di masa lalu dan jam selesai harus lebih besar dari jam mulai.</li>
+                            <li class="mb-1">Jadwal tidak boleh bertabrakan dengan booking berstatus <strong>Menunggu</strong> atau <strong>Disetujui</strong> pada lab yang sama.</li>
                             <li>Jumlah peserta wajib sesuai kapasitas laboratorium yang dipilih.</li>
                         </ul>
                     </div>

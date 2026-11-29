@@ -141,6 +141,21 @@
                                 >
                                     Lihat Detail
                                 </a>
+
+                                @if ($booking->isCancellableByOwner())
+                                    <form
+                                        method="POST"
+                                        action="{{ Route::has('bookings.cancel') ? route('bookings.cancel', $booking) : url('/bookings/' . $booking->id . '/cancel') }}"
+                                        class="d-inline"
+                                        onsubmit="return confirm('Yakin ingin membatalkan pengajuan booking ini?');"
+                                    >
+                                        @csrf
+                                        @method('PATCH')
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                                            Batalkan
+                                        </button>
+                                    </form>
+                                @endif
                             </div>
                         </div>
                     </div>
