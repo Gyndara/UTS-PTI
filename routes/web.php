@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\DashboardController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -32,14 +33,7 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 
-    // Placeholder routes for verifying auth & role protection in Tahap 1A
-    // (will be expanded in Tahap 1B with layouts.app and DashboardController).
-    Route::get('/dashboard', function () {
-        return view('auth.status', [
-            'pageTitle' => 'Dashboard Autentikasi',
-            'areaDescription' => 'Halaman privat terautentikasi. Dashboard lengkap akan dibangun pada Tahap 1B.',
-        ]);
-    })->name('dashboard');
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     Route::middleware('role:admin')->group(function () {
         Route::get('/admin', function () {
