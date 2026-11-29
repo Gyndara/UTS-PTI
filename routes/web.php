@@ -1,9 +1,11 @@
 <?php
 
+use App\Http\Controllers\Admin\BookingManagementController as AdminBookingManagementController;
 use App\Http\Controllers\Admin\LabController as AdminLabController;
 use App\Http\Controllers\Admin\LabFacilityController as AdminLabFacilityController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\BookingController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LabController;
 use Illuminate\Support\Facades\Auth;
@@ -50,6 +52,12 @@ Route::middleware('auth')->group(function () {
 
         Route::resource('admin/labs', AdminLabController::class)->names('admin.labs');
         Route::resource('admin/lab-facilities', AdminLabFacilityController::class)->names('admin.lab-facilities');
+
+        Route::get('/admin/bookings', [AdminBookingManagementController::class, 'index'])->name('admin.bookings.index');
+        Route::get('/admin/bookings/{booking}', [AdminBookingManagementController::class, 'show'])->name('admin.bookings.show');
+        Route::patch('/admin/bookings/{booking}/approve', [AdminBookingManagementController::class, 'approve'])->name('admin.bookings.approve');
+        Route::patch('/admin/bookings/{booking}/reject', [AdminBookingManagementController::class, 'reject'])->name('admin.bookings.reject');
+        Route::patch('/admin/bookings/{booking}/cancel', [AdminBookingManagementController::class, 'cancel'])->name('admin.bookings.cancel');
     });
 
     Route::middleware('role:mahasiswa')->group(function () {
@@ -59,5 +67,11 @@ Route::middleware('auth')->group(function () {
                 'areaDescription' => 'Anda mengakses halaman khusus role mahasiswa.',
             ]);
         })->name('mahasiswa.index');
+
+        Route::get('/bookings', [BookingController::class, 'index'])->name('bookings.index');
+        Route::get('/bookings/create', [BookingController::class, 'create'])->name('bookings.create');
+        Route::post('/bookings', [BookingController::class, 'store'])->name('bookings.store');
+        Route::get('/bookings/{booking}', [BookingController::class, 'show'])->name('bookings.show');
+        Route::patch('/bookings/{booking}/cancel', [BookingController::class, 'cancel'])->name('bookings.cancel');
     });
 });
