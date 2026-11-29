@@ -14,6 +14,47 @@ use Illuminate\View\View;
 class BookingController extends Controller
 {
     /**
+     * Display the authenticated student's bookings from the database.
+     */
+    public function index(Request $request): View
+    {
+        $statusFilter = trim((string) $request->query('status', ''));
+        if (! in_array($statusFilter, Booking::STATUSES, true)) {
+            $statusFilter = '';
+        }
+
+        $rawDateFilter = trim((string) $request->query('booking_date', ''));
+        $parsedDate = \DateTimeImmutable::createFromFormat('Y-m-d', $rawDateFilter);
+        $dateFilter = ($parsedDate && $parsedDate->format('Y-m-d') === $rawDateFilter)
+            ? $rawDateFilter
+            : '';
+
+        $query = Booking::query()
+            ->with('lab')
+            ->where('user_id', $request->user()->id)
+            ->orderByDesc('booking_date')
+            ->orderByDesc('start_time')
+            ->orderByDesc('id');
+
+        if ($statusFilter !== '') {
+            $query->where('status', $statusFilter);
+        }
+
+        if ($dateFilter !== '') {
+            $query->whereDate('booking_date', $dateFilter);
+        }
+
+        $bookings = $query->get();
+
+        return view('bookings.index', [
+            'bookings' => $bookings,
+            'statusFilter' => $statusFilter,
+            'dateFilter' => $dateFilter,
+            'statuses' => Booking::STATUS_BADGES,
+        ]);
+    }
+
+    /**
      * Show the booking creation form with active laboratories from the database.
      */
     public function create(Request $request): View
@@ -123,5 +164,22 @@ class BookingController extends Controller
 
         return redirect($redirectTarget)
             ->with('success', "Pengajuan booking untuk {$selectedLab->code} berhasil dikirim dengan status menunggu persetujuan.");
+    }
+
+    /**
+     * Display details for a specific booking owned by the authenticated student.
+     */
+    public function show(Request $request, Booking $booking): View
+    {
+        $user = $request->user();
+        if (! $user->isAdmin() && (int) $booking->user_id !== (int) $user->id) {
+            abort(403, 'Anda tidak memiliki akses untuk melihat detail booking milik pengguna lain.');
+        }
+
+        $booking->load(['lab', 'user']);
+
+        return view('bookings.show', [
+            'booking' => $booking,
+        ]);
     }
 }

@@ -38,6 +38,18 @@ class Booking extends Model
     ];
 
     /**
+     * Bootstrap badge styles and labels keyed by booking status.
+     *
+     * @var array<string, array{class: string, label: string}>
+     */
+    public const STATUS_BADGES = [
+        self::STATUS_MENUNGGU => ['class' => 'bg-warning text-dark', 'label' => 'Menunggu'],
+        self::STATUS_DISETUJUI => ['class' => 'bg-success', 'label' => 'Disetujui'],
+        self::STATUS_DITOLAK => ['class' => 'bg-danger', 'label' => 'Ditolak'],
+        self::STATUS_DIBATALKAN => ['class' => 'bg-secondary', 'label' => 'Dibatalkan'],
+    ];
+
+    /**
      * The attributes that are mass assignable from student booking input.
      * user_id, status, and admin_note are intentionally excluded so they must
      * be assigned explicitly by backend logic.
@@ -103,5 +115,26 @@ class Booking extends Model
     public function occupiesScheduleSlot(): bool
     {
         return in_array($this->status, self::ACTIVE_SCHEDULE_STATUSES, true);
+    }
+
+    /**
+     * Get the Bootstrap badge class and label for the current booking status.
+     *
+     * @return array{class: string, label: string}
+     */
+    public function statusBadge(): array
+    {
+        return self::STATUS_BADGES[$this->status] ?? [
+            'class' => 'bg-secondary',
+            'label' => ucfirst((string) $this->status),
+        ];
+    }
+
+    /**
+     * Format the start and end time range as HH:MM - HH:MM.
+     */
+    public function formattedTimeRange(): string
+    {
+        return substr((string) $this->start_time, 0, 5) . ' - ' . substr((string) $this->end_time, 0, 5);
     }
 }
