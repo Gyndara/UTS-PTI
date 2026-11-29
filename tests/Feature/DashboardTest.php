@@ -58,36 +58,35 @@ class DashboardTest extends TestCase
         $studentA = User::factory()->create(['name' => 'Mahasiswa A']);
         $studentB = User::factory()->create(['name' => 'Mahasiswa B']);
 
-        // Create temporary schema only inside this test to verify DB query behavior.
-        Schema::create('labs', function (Blueprint $table) {
-            $table->id();
-            $table->string('code');
-            $table->string('name');
-            $table->boolean('is_active')->default(true);
-            $table->timestamps();
-        });
-        Schema::create('lab_facilities', function (Blueprint $table) {
-            $table->id();
-            $table->unsignedBigInteger('lab_id');
-            $table->string('name');
-            $table->timestamps();
-        });
-        Schema::create('bookings', function (Blueprint $table) {
-            $table->id();
-            $table->unsignedBigInteger('user_id');
-            $table->unsignedBigInteger('lab_id');
-            $table->date('booking_date');
-            $table->time('start_time');
-            $table->time('end_time');
-            $table->string('purpose');
-            $table->integer('participants');
-            $table->string('status');
-            $table->timestamps();
-        });
+        // Create temporary schema only for tables not yet migrated in this stage.
+        if (! Schema::hasTable('lab_facilities')) {
+            Schema::create('lab_facilities', function (Blueprint $table) {
+                $table->id();
+                $table->unsignedBigInteger('lab_id');
+                $table->string('name');
+                $table->timestamps();
+            });
+        }
+        if (! Schema::hasTable('bookings')) {
+            Schema::create('bookings', function (Blueprint $table) {
+                $table->id();
+                $table->unsignedBigInteger('user_id');
+                $table->unsignedBigInteger('lab_id');
+                $table->date('booking_date');
+                $table->time('start_time');
+                $table->time('end_time');
+                $table->string('purpose');
+                $table->integer('participants');
+                $table->string('status');
+                $table->timestamps();
+            });
+        }
 
         $labId = DB::table('labs')->insertGetId([
             'code' => 'LAB.1',
             'name' => 'Laboratorium Komputer 1',
+            'location' => 'Gedung Dago, Lantai 3',
+            'capacity' => 40,
             'is_active' => true,
             'created_at' => now(),
             'updated_at' => now(),
@@ -95,6 +94,8 @@ class DashboardTest extends TestCase
         DB::table('labs')->insert([
             'code' => 'LAB.2',
             'name' => 'Laboratorium Komputer 2',
+            'location' => 'Gedung Dago, Lantai 3',
+            'capacity' => 36,
             'is_active' => false,
             'created_at' => now(),
             'updated_at' => now(),
